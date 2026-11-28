@@ -210,7 +210,80 @@ The exporter intentionally does not expose payload bodies, raw packet bytes, JWT
 
 By request, neighbor-link metrics include `peer_hash` and `path_hash_size` labels from `/api/neighbor_links`.
 
-## Plugin manifest
+## Grafana
+
+Two ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). They
+mirror the main pages of the Repeater UI, using the metrics listed above.
+
+| Dashboard | File | Content |
+|---|---|---|
+| openHop · Overview | `openhop-overview.json` | Repeater and radio status, uptime, RX, forward, dropped and CRC counters, packet rates, airtime utilization, noise floor, exporter health |
+| openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates, LBT (listen before talk) diagnostics |
+
+### Overview
+
+![openHop Overview dashboard](grafana/screenshots/overview.jpg)
+
+### Traffic and RF
+
+![openHop Traffic and RF dashboard](grafana/screenshots/traffic-and-rf.jpg)
+
+### Prerequisites
+
+Prometheus must scrape the exporter. Match the scrape interval to `collection_interval_seconds`
+(30 seconds by default), since the exporter only refreshes its snapshot at that pace:
+
+```yaml
+scrape_configs:
+  - job_name: openhop
+    scrape_interval: 30s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:9109"]
+```
+
+### Import
+
+1. In Grafana, open **Dashboards**, then **New**, then **Import**.
+2. Upload one of the JSON files.
+3. Pick your Prometheus data source when Grafana asks for it.
+4. Repeat for the second dashboard.
+
+Importing again with the same file updates the existing dashboard instead of duplicating it. The
+dashboards declare their data source as an import input, so Grafana file provisioning does not
+apply to them as is.
+
+### Variables
+
+| Variable | Purpose |
+|---|---|
+| `Instance` | Filters every panel on the Prometheus `instance` label. Defaults to all instances. |
+| `Rate window` | Window used by `rate()` for the per-hour packet rates and the Rx/Tx airtime. Defaults to `5m`. |
+
+If a rate panel is empty, increase `Rate window` to at least four times your scrape interval. A
+window that holds fewer than two samples makes `rate()` return nothing.
+
+### Reading the panels
+
+- The route, packet type and drop reason bars, and the `(window)` stat tiles, come from the
+  `openhop_repeater_window_*` gauges. They describe the Repeater's current analysis window, not the
+  Grafana time range.
+- The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total`
+  counters, so they follow the selected time range.
+- The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points
+  to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain
+  available across Repeater restarts.
+- The metrics are exported without a `radio` label, so the dashboards describe a single radio.
+
+### Privacy
+
+The dashboards do not use the `peer_hash`, `local_hash` or `node_name` labels. Do not share
+screenshots of panels that display them outside your organization, and keep the Grafana and
+exporter endpoints behind authentication or network restrictions.
+
+## Development
+
+### Plugin manifest
 
 `openhop-plugin.json` declares a Python runtime plugin with embedded UI assets:
 
@@ -242,7 +315,7 @@ share/openhop/plugins/openhop.prometheus/ui/assets/PROMETHEUS-LICENSE
 share/openhop/plugins/openhop.prometheus/ui/assets/PROVENANCE.md
 ```
 
-## Standalone development
+### Standalone development
 
 ```bash
 python3 -m venv .venv
@@ -252,7 +325,7 @@ playwright install chromium
 openhop-prometheus
 ```
 
-## Testing
+### Testing
 
 ```bash
 python -m compileall -q src tests
@@ -260,7 +333,7 @@ pytest -q
 node --check ui/app.js
 ```
 
-## Build wheel
+### Build wheel
 
 ```bash
 python3 -m venv .venv
@@ -278,7 +351,7 @@ dist/openhop_prometheus_plugin-1.1.0-py3-none-any.whl
 The openHop plugin manager installs the wheel release asset. See
 [CHANGELOG.md](CHANGELOG.md) for release changes.
 
-## UI development
+### UI development
 
 The embedded UI follows the openHop NOMAD plugin light/dark palette. The official
 Prometheus logo is bundled offline under `ui/assets/`, with pinned provenance
