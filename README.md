@@ -212,13 +212,14 @@ By request, neighbor-link metrics include `peer_hash` and `path_hash_size` label
 
 ## Grafana
 
-Two ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). They
-mirror the main pages of the Repeater UI, using the metrics listed above.
+Three ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). The
+first two mirror the main pages of the Repeater UI, using the metrics listed above.
 
 | Dashboard | File | Content |
 |---|---|---|
-| openHop · Overview | `openhop-overview.json` | Repeater and radio status, uptime, RX, forward, dropped and CRC counters, packet rates, airtime utilization, noise floor, exporter health |
+| openHop · Overview | `openhop-overview.json` | Repeater and radio status, uptime, RX, forward, dropped and CRC counters, packet rates, airtime utilization, noise floor |
 | openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates, LBT (listen before talk) diagnostics |
+| openHop · Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
 
 ### Overview
 
@@ -257,8 +258,8 @@ apply to them as is.
 
 | Variable | Purpose |
 |---|---|
-| `Instance` | Filters every panel on the Prometheus `instance` label. Defaults to all instances. |
-| `Rate window` | Window used by `rate()` for the per-hour packet rates and the Rx/Tx airtime. Defaults to `5m`. |
+| `Instance` | Filters the Overview and Traffic and RF panels on the Prometheus `instance` label. Defaults to all instances. |
+| `Rate window` | Window used by `rate()` for the per-hour packet rates, the Rx/Tx airtime and the exporter error rates. Defaults to `5m`. |
 
 If a rate panel is empty, increase `Rate window` to at least four times your scrape interval. A
 window that holds fewer than two samples makes `rate()` return nothing.
