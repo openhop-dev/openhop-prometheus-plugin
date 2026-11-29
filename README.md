@@ -212,13 +212,14 @@ By request, neighbor-link metrics include `peer_hash` and `path_hash_size` label
 
 ## Grafana
 
-Three ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). The
-first two mirror the main pages of the Repeater UI, using the metrics listed above.
+Four ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). The
+first three mirror pages of the Repeater UI, using the metrics listed above.
 
 | Dashboard | File | Content |
 |---|---|---|
 | openHop · Overview | `openhop-overview.json` | Repeater and radio status, uptime, RX, forward, dropped and CRC counters, packet rates, airtime utilization, noise floor |
-| openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates, LBT (listen before talk) diagnostics |
+| openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
+| openHop · RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
 | openHop · Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
 
 ### Overview
