@@ -212,14 +212,14 @@ By request, neighbor-link metrics include `peer_hash` and `path_hash_size` label
 
 ## Grafana
 
-Four ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). The
-first three mirror pages of the Repeater UI, using the metrics listed above.
+Five ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). Four of them mirror pages of the Repeater UI, using the metrics listed above.
 
 | Dashboard | File | Content |
 |---|---|---|
-| openHop · Overview | `openhop-overview.json` | Repeater and radio status, uptime, RX, forward, dropped and CRC counters, packet rates, airtime utilization, noise floor |
+| openHop · Overview | `openhop-overview.json` | Uptime, neighbours, RX, forward, dropped and CRC counters, hash cache, packet rates, airtime utilization, noise floor |
 | openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
 | openHop · RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
+| openHop · Neighbors | `openhop-neighbors.json` | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
 | openHop · Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
 
 ### Overview
@@ -232,8 +232,7 @@ first three mirror pages of the Repeater UI, using the metrics listed above.
 
 ### Prerequisites
 
-Prometheus must scrape the exporter. Match the scrape interval to `collection_interval_seconds`
-(30 seconds by default), since the exporter only refreshes its snapshot at that pace:
+Prometheus must scrape the exporter. Match the scrape interval to `collection_interval_seconds` (30 seconds by default), since the exporter only refreshes its snapshot at that pace:
 
 ```yaml
 scrape_configs:
@@ -249,39 +248,31 @@ scrape_configs:
 1. In Grafana, open **Dashboards**, then **New**, then **Import**.
 2. Upload one of the JSON files.
 3. Pick your Prometheus data source when Grafana asks for it.
-4. Repeat for the second dashboard.
+4. Repeat for the other dashboards.
 
-Importing again with the same file updates the existing dashboard instead of duplicating it. The
-dashboards declare their data source as an import input, so Grafana file provisioning does not
-apply to them as is.
+Importing again with the same file updates the existing dashboard instead of duplicating it. The dashboards declare their data source as an import input, so Grafana file provisioning does not apply to them as is.
 
 ### Variables
 
 | Variable | Purpose |
 |---|---|
-| `Instance` | Filters the Overview and Traffic and RF panels on the Prometheus `instance` label. Defaults to all instances. |
+| `Instance` | Filters the panels of every dashboard except Exporter health on the Prometheus `instance` label. Defaults to all instances. |
+| `Path Hash Mode` | Neighbors dashboard only. Keeps the links whose peers are identified with a 1, 2 or 3 byte path hash (`path_hash_size` label). Defaults to all modes. |
+| `Peer` | Neighbors dashboard only. Filters the per-link panels on the `peer_hash` label, within the selected `Path Hash Mode`. Defaults to all peers. |
 | `Rate window` | Window used by `rate()` for the per-hour packet rates, the Rx/Tx airtime and the exporter error rates. Defaults to `5m`. |
 
-If a rate panel is empty, increase `Rate window` to at least four times your scrape interval. A
-window that holds fewer than two samples makes `rate()` return nothing.
+If a rate panel is empty, increase `Rate window` to at least four times your scrape interval. A window that holds fewer than two samples makes `rate()` return nothing.
 
 ### Reading the panels
 
-- The route, packet type and drop reason bars, and the `(window)` stat tiles, come from the
-  `openhop_repeater_window_*` gauges. They describe the Repeater's current analysis window, not the
-  Grafana time range.
-- The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total`
-  counters, so they follow the selected time range.
-- The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points
-  to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain
-  available across Repeater restarts.
+- The route, packet type and drop reason bars, and the `(window)` stat tiles, come from the `openhop_repeater_window_*` gauges. They describe the Repeater's current analysis window, not the Grafana time range.
+- The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total` counters, so they follow the selected time range.
+- The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain available across Repeater restarts.
 - The metrics are exported without a `radio` label, so the dashboards describe a single radio.
 
 ### Privacy
 
-The dashboards do not use the `peer_hash`, `local_hash` or `node_name` labels. Do not share
-screenshots of panels that display them outside your organization, and keep the Grafana and
-exporter endpoints behind authentication or network restrictions.
+Only the Neighbors dashboard uses the `peer_hash` label, in its per-link table, legends and `Peer` filter. No dashboard uses `local_hash` or `node_name`. Do not share screenshots of panels that display these identifiers outside your organization, and keep the Grafana and exporter endpoints behind authentication or network restrictions.
 
 ## Development
 
