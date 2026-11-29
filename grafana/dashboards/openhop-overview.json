@@ -36,7 +36,7 @@
     }
   ],
   "uid": "openhop-overview",
-  "title": "openHop · Overview",
+  "title": "Overview",
   "description": "Mirrors the UI Dashboard page: stat cards, airtime, noise floor.",
   "tags": [
     "openhop",
@@ -846,16 +846,30 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 10,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "max": -70
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Max"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {

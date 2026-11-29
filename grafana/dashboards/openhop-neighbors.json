@@ -48,7 +48,7 @@
     }
   ],
   "uid": "openhop-neighbors",
-  "title": "openHop · Neighbors",
+  "title": "Neighbors",
   "description": "Neighbour population and per-link quality: RSSI, SNR, score, sample counts and activity.",
   "tags": [
     "openhop",
@@ -97,17 +97,13 @@
         "hide": 0,
         "description": "Path hash size in bytes used to identify peer nodes.",
         "query": "1 byte : 1, 2 bytes : 2, 3 bytes : 3",
-        "multi": true,
+        "multi": false,
         "includeAll": true,
         "allValue": ".*",
         "current": {
           "selected": true,
-          "text": [
-            "All"
-          ],
-          "value": [
-            "$__all"
-          ]
+          "text": "All",
+          "value": "$__all"
         },
         "options": [
           {

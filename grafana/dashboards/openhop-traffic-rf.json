@@ -42,7 +42,7 @@
     }
   ],
   "uid": "openhop-traffic-rf",
-  "title": "openHop · Traffic and RF",
+  "title": "Traffic and RF",
   "description": "Mirrors the UI Statistics and RF Health pages: breakdowns, signal quality, LBT.",
   "tags": [
     "openhop",

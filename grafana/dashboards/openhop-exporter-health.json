@@ -36,7 +36,7 @@
     }
   ],
   "uid": "openhop-exporter-health",
-  "title": "openHop · Exporter health",
+  "title": "Exporter health",
   "description": "Health of the openHop Prometheus exporter: availability, scrape and collection errors, collection duration.",
   "tags": [
     "openhop",

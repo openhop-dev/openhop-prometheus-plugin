@@ -216,11 +216,11 @@ Five ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/
 
 | Dashboard | File | Content |
 |---|---|---|
-| openHop · Overview | `openhop-overview.json` | Uptime, neighbours, RX, forward, dropped and CRC counters, hash cache, packet rates, airtime utilization, noise floor |
-| openHop · Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
-| openHop · RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
-| openHop · Neighbors | `openhop-neighbors.json` | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
-| openHop · Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
+| Overview | `openhop-overview.json` | Uptime, neighbours, RX, forward, dropped and CRC counters, hash cache, packet rates, airtime utilization, noise floor |
+| Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
+| RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
+| Neighbors | `openhop-neighbors.json` | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
+| Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
 
 ### Overview
 
@@ -229,6 +229,18 @@ Five ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/
 ### Traffic and RF
 
 ![openHop Traffic and RF dashboard](grafana/screenshots/traffic-and-rf.jpg)
+
+### RF Health Correlation
+
+![openHop RF Health Correlation dashboard](grafana/screenshots/rf-health-correlation.jpg)
+
+### Neighbors
+
+![openHop Neighbors dashboard](grafana/screenshots/neighbors.jpg)
+
+### Exporter health
+
+![openHop Exporter health dashboard](grafana/screenshots/health.jpg)
 
 ### Prerequisites
 
@@ -257,7 +269,7 @@ Importing again with the same file updates the existing dashboard instead of dup
 | Variable | Purpose |
 |---|---|
 | `Instance` | Filters the panels of every dashboard except Exporter health on the Prometheus `instance` label. Defaults to all instances. |
-| `Path Hash Mode` | Neighbors dashboard only. Keeps the links whose peers are identified with a 1, 2 or 3 byte path hash (`path_hash_size` label). Defaults to all modes. |
+| `Path Hash Mode` | Neighbors dashboard only. Single choice: keeps the links whose peers are identified with a 1, 2 or 3 byte path hash (`path_hash_size` label), or all of them. Defaults to `All`. |
 | `Peer` | Neighbors dashboard only. Filters the per-link panels on the `peer_hash` label, within the selected `Path Hash Mode`. Defaults to all peers. |
 | `Rate window` | Window used by `rate()` for the per-hour packet rates, the Rx/Tx airtime and the exporter error rates. Defaults to `5m`. |
 
@@ -269,10 +281,6 @@ If a rate panel is empty, increase `Rate window` to at least four times your scr
 - The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total` counters, so they follow the selected time range.
 - The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain available across Repeater restarts.
 - The metrics are exported without a `radio` label, so the dashboards describe a single radio.
-
-### Privacy
-
-Only the Neighbors dashboard uses the `peer_hash` label, in its per-link table, legends and `Peer` filter. No dashboard uses `local_hash` or `node_name`. Do not share screenshots of panels that display these identifiers outside your organization, and keep the Grafana and exporter endpoints behind authentication or network restrictions.
 
 ## Development
 

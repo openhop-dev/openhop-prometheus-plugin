@@ -42,7 +42,7 @@
     }
   ],
   "uid": "openhop-rf-health",
-  "title": "openHop · RF Health Correlation",
+  "title": "RF Health Correlation",
   "description": "Mirrors the UI RF Health Correlation page: noise floor against CRC errors and traffic, drop reasons and LBT diagnostics.",
   "tags": [
     "openhop",
