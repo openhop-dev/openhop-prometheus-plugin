@@ -69,7 +69,6 @@
         "refresh": 2,
         "includeAll": true,
         "multi": true,
-        "allValue": ".+",
         "current": {
           "selected": true,
           "text": [
