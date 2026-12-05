@@ -269,6 +269,7 @@ Importing again with the same file updates the existing dashboard instead of dup
 | Variable | Purpose |
 |---|---|
 | `Instance` | Filters the panels of every dashboard except Exporter health on the Prometheus `instance` label. Defaults to all instances. |
+| `Job` | Exporter health dashboard only. Selects the Prometheus scrape jobs that expose `openhop_prometheus_up`. The Exporter tile uses the `up` metric of these jobs, so it shows the current availability of each target and `NO DATA` when Prometheus has no current sample. Defaults to all matching jobs. |
 | `Path Hash Mode` | Neighbors dashboard only. Single choice: keeps the links whose peers are identified with a 1, 2 or 3 byte path hash (`path_hash_size` label), or all of them. Defaults to `All`. |
 | `Peer` | Neighbors dashboard only. Filters the per-link panels on the `peer_hash` label, within the selected `Path Hash Mode`. Defaults to all peers. |
 | `Rate window` | Window used by `rate()` for the per-hour packet rates, the Rx/Tx airtime and the exporter error rates. Defaults to `5m`. |
@@ -280,6 +281,7 @@ If a rate panel is empty, increase `Rate window` to at least four times your scr
 - The route, packet type and drop reason bars, and the `(window)` stat tiles, come from the `openhop_repeater_window_*` gauges. They describe the Repeater's current analysis window, not the Grafana time range.
 - The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total` counters, so they follow the selected time range.
 - The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain available across Repeater restarts.
+- The Links table of the Neighbors dashboard shows one row per repeater (`instance`) and peer, so two repeaters hearing the same peer are never merged. The per-link graphs prefix their legend with the instance for the same reason.
 - The metrics are exported without a `radio` label, so the dashboards describe a single radio.
 
 ## Development

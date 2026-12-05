@@ -54,6 +54,33 @@
   "templating": {
     "list": [
       {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "description": "Prometheus scrape jobs that expose the openHop exporter metrics.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "query": "label_values(openhop_prometheus_up, job)",
+          "refId": "job"
+        },
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
         "name": "rate_window",
         "label": "Rate window",
         "type": "custom",
@@ -103,7 +130,7 @@
     {
       "type": "stat",
       "title": "Exporter",
-      "description": "",
+      "description": "Current availability of the exporter targets, from the Prometheus up metric of the selected jobs. A target that is unreachable shows DOWN. NO DATA means Prometheus has no current up sample for the selected jobs.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -116,14 +143,17 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "openhop_prometheus_up",
-          "legendFormat": "",
-          "refId": "A"
+          "expr": "up{job=~\"$job\"}",
+          "legendFormat": "{{instance}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "noValue": "NO DATA",
           "mappings": [
             {
               "type": "value",
@@ -135,6 +165,16 @@
                 "0": {
                   "text": "DOWN",
                   "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "NO DATA",
+                  "color": "orange"
                 }
               }
             }

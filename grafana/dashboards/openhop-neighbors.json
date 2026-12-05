@@ -677,7 +677,7 @@
     {
       "type": "table",
       "title": "Links",
-      "description": "Current state of each neighbour link.",
+      "description": "Current state of each neighbour link, one row per repeater and peer.",
       "gridPos": {
         "x": 0,
         "y": 14,
@@ -690,7 +690,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_last_rssi_dbm{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_last_rssi_dbm{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -702,7 +702,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_last_snr_db{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_last_snr_db{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -714,7 +714,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_ewma_score{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_ewma_score{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "C",
           "instant": true,
@@ -726,7 +726,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "D",
           "instant": true,
@@ -738,7 +738,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_duplicate_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_duplicate_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "E",
           "instant": true,
@@ -750,7 +750,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_age_seconds{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_age_seconds{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "F",
           "instant": true,
@@ -762,7 +762,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (peer_hash, path_hash_size) (openhop_repeater_neighbor_link_active{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
+          "expr": "max by (instance, peer_hash, path_hash_size) (openhop_repeater_neighbor_link_active{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"})",
           "legendFormat": "",
           "refId": "G",
           "instant": true,
@@ -885,20 +885,20 @@
           "options": {
             "excludeByName": {
               "Time": true,
-              "instance": true,
               "job": true,
               "__name__": true
             },
             "indexByName": {
-              "peer_hash": 0,
-              "path_hash_size": 1,
-              "Value #A": 2,
-              "Value #B": 3,
-              "Value #C": 4,
-              "Value #D": 5,
-              "Value #E": 6,
-              "Value #F": 7,
-              "Value #G": 8
+              "instance": 0,
+              "peer_hash": 1,
+              "path_hash_size": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5,
+              "Value #D": 6,
+              "Value #E": 7,
+              "Value #F": 8,
+              "Value #G": 9
             },
             "renameByName": {
               "Value #A": "Last RSSI (dBm)",
@@ -908,6 +908,7 @@
               "Value #E": "Duplicates",
               "Value #F": "Age",
               "Value #G": "Active",
+              "instance": "Repeater",
               "peer_hash": "Peer",
               "path_hash_size": "Hash size"
             }
@@ -937,7 +938,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "openhop_repeater_neighbor_link_ewma_rssi_dbm{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A"
         }
       ],
@@ -995,7 +996,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "openhop_repeater_neighbor_link_ewma_snr_db{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A"
         }
       ],
@@ -1053,7 +1054,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "openhop_repeater_neighbor_link_ewma_score{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A"
         }
       ],
@@ -1125,7 +1126,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "openhop_repeater_neighbor_link_age_seconds{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A"
         }
       ],
@@ -1184,7 +1185,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "openhop_repeater_neighbor_link_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A",
           "instant": true,
           "range": false
@@ -1242,7 +1243,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "100 * openhop_repeater_neighbor_link_duplicate_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"} / openhop_repeater_neighbor_link_sample_count{instance=~\"$instance\",peer_hash=~\"$peer\",path_hash_size=~\"$hash_size\"}",
-          "legendFormat": "{{peer_hash}}",
+          "legendFormat": "{{instance}} / {{peer_hash}}",
           "refId": "A",
           "instant": true,
           "range": false
