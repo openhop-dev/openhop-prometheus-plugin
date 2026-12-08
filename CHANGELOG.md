@@ -8,6 +8,9 @@
 - Additive telemetry keyed by stable `radio_id`: configured RF profiles, cached noise, rolling-window traffic and signal, recent packet observations, and recorded physical-send/LBT outcomes.
 - Explicit distinctions between logical forwarding, packet-row transmissions, physical-send outcomes, and shared channel-duty budgets. Window/sample measurements are gauges, not reconstructed lifetime counters; existing repeater-wide metric names and meanings are preserved.
 
+### Fixed
+- Copy buttons work on plain-HTTP LAN pages without requiring HTTPS. A browser-compatible fallback also handles blocked Clipboard API writes, while preserving manual-copy guidance when the browser refuses both methods.
+
 ## [1.1.0] - 2026-11-24
 
 ### Added
