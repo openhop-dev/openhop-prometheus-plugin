@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.1] - Unreleased
+## [1.1.1] - 2026-12-08
 
 ### Added
 - Ready-to-import Grafana dashboards for Overview, Traffic and RF, RF Health Correlation, Neighbors, and Exporter health.
