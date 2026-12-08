@@ -35,6 +35,16 @@ def walk_panels(panels):
         yield from walk_panels(panel.get("panels", []))
 
 
+def panel_section(panel):
+    section = None
+    for item in walk_panels(load_dashboard()["panels"]):
+        if item["type"] == "row":
+            section = item["title"]
+        if item["id"] == panel["id"]:
+            return section
+    raise AssertionError(f"Panel {panel['id']} is not in the dashboard")
+
+
 def test_multi_radio_is_a_separate_importable_dashboard():
     dashboard = load_dashboard()
     exports = [json.loads(path.read_text()) for path in sorted(DASHBOARDS.glob("*.json"))]
@@ -63,12 +73,47 @@ def test_multi_radio_is_a_separate_importable_dashboard():
         assert 0 <= grid["x"] < 24
         assert 0 < grid["w"] <= 24 - grid["x"]
         assert grid["y"] >= 0 and grid["h"] > 0
-        assert panel["type"] in {"row", "text", "stat", "timeseries"}
+        assert panel["type"] in {"row", "stat", "timeseries"}
         if panel.get("targets"):
             assert panel["datasource"] == DATASOURCE
             assert all(target["datasource"] == DATASOURCE for target in panel["targets"])
             refs = [target["refId"] for target in panel["targets"]]
             assert len(set(refs)) == len(refs)
+
+
+def test_multi_radio_opens_with_compact_status_and_charts_not_a_reading_note():
+    dashboard = load_dashboard()
+    panels = list(walk_panels(dashboard["panels"]))
+    reference = json.loads((DASHBOARDS / "openhop-overview.json").read_text())
+    reference_stats = [panel for panel in reference["panels"] if panel["type"] == "stat"]
+    reference_chart_top = min(
+        panel["gridPos"]["y"] for panel in reference["panels"] if panel["type"] == "timeseries"
+    )
+
+    assert not any(panel["type"] == "text" for panel in panels), (
+        "No documentation banner in the dashboard"
+    )
+    assert dashboard["panels"][0]["type"] == "row"
+    assert dashboard["panels"][0]["title"] == "Status"
+    source_metrics = (
+        "openhop_repeater_up",
+        "openhop_prometheus_collector_up",
+        "openhop_prometheus_collector_stale_seconds",
+    )
+    targets = metric_targets()
+    status_panels = [targets[metric][0] for metric in source_metrics]
+    assert len({panel["id"] for panel in status_panels}) == 3, (
+        "Keep health and age in separate compact cards"
+    )
+    for panel in status_panels:
+        assert panel["gridPos"]["y"] == 1
+        assert panel["gridPos"]["h"] == reference_stats[0]["gridPos"]["h"]
+        assert len(panel["title"]) <= 24
+    charts = [panel for panel in panels if panel["type"] == "timeseries"]
+    assert min(panel["gridPos"]["y"] for panel in charts) <= reference_chart_top
+    assert all(
+        not panel["title"].startswith(("Per-radio -", "Combined repeater -")) for panel in panels
+    )
 
 
 def test_selector_chain_discovers_only_profiled_targets_without_wildcard_all():
@@ -120,7 +165,7 @@ def assert_radio_metrics(expected):
         for label, variable in (("job", "job"), ("instance", "instance"), ("radio_id", "radio")):
             assert f'{label}=~"${variable}"' in expr
             assert "{{" + label + "}}" in target["legendFormat"]
-        assert panel["title"].startswith("Per-radio")
+        assert panel_section(panel) in {"Traffic", "Radio", "Channel budget", "LBT"}
         defaults = panel["fieldConfig"]["defaults"]
         assert defaults["unit"] == unit
         assert defaults["noValue"] == "NO DATA", "Absent readings are not zero"
@@ -183,7 +228,7 @@ def test_current_source_health_and_collection_age_are_visible_not_historical():
         assert metric in actual, f"Missing current source freshness indicator: {metric}"
         panel, target = actual[metric]
         assert panel["type"] == "stat" and panel["gridPos"]["y"] < radio_top
-        assert panel["title"].startswith("Combined repeater")
+        assert panel_section(panel) == "Status"
         assert target["instant"] is True and target["range"] is False
         assert 'job=~"$job"' in target["expr"]
         assert 'instance=~"$instance"' in target["expr"]
@@ -218,7 +263,7 @@ def test_signal_readings_keep_rssi_snr_and_cached_noise_in_distinct_units():
             assert "{{stat}}" in target["legendFormat"]
         else:
             assert "cached" in panel["title"].lower()
-            assert "age unknown" in panel["title"].lower()
+            assert "measurement age is unknown" in panel["description"].lower()
     assert len(ids) == 3, "RSSI, SNR and noise have separate panels; no mixed axis units"
 
 
@@ -283,7 +328,7 @@ def test_combined_repeater_queries_ignore_radio_without_losing_target_identity()
         assert metric in actual, f"Missing separately labeled combined query: {metric}"
         panel, target = actual[metric]
         expr = target["expr"]
-        assert panel["title"].startswith("Combined repeater")
+        assert panel_section(panel) == "Repeater"
         assert "ignores Radio" in panel["description"]
         assert panel["fieldConfig"]["defaults"]["unit"] == unit
         assert panel["fieldConfig"]["defaults"]["noValue"] == "NO DATA"
@@ -304,15 +349,18 @@ def test_combined_repeater_queries_ignore_radio_without_losing_target_identity()
     assert physical["id"] != packet_rows["id"], "Do not combine unlike unattributed TX counts"
 
 
-def test_reading_note_explains_scope_window_freshness_and_unavailable_metrics():
-    panels = load_dashboard()["panels"]
-    note = panels[0]
-    assert note["type"] == "text"
-    text = note["options"]["content"].lower()
+def test_panel_help_explains_scope_window_freshness_without_a_text_banner():
+    dashboard = load_dashboard()
+    panels = list(walk_panels(dashboard["panels"]))
+    assert not any(panel["type"] == "text" for panel in panels)
+    assert all(panel.get("description") for panel in panels if panel.get("targets"))
+    text = "\n".join(
+        [dashboard["description"], *(panel.get("description", "") for panel in panels)]
+    ).lower()
     for phrase in (
         "job / instance / radio",
         "combined repeater",
-        "ignore radio",
+        "ignores radio",
         "rolling api window",
         "not the grafana time range",
         "bounded recent parent-record sample",
@@ -334,7 +382,6 @@ def test_reading_note_explains_scope_window_freshness_and_unavailable_metrics():
         "optional endpoints",
     ):
         assert phrase in text, f"Missing dashboard semantics: {phrase}"
-    assert len(text.split()) <= 260, "Keep the top-level reading note short"
 
 
 @pytest.fixture(scope="session")

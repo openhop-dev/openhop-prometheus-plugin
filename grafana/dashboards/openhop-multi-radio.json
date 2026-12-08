@@ -24,12 +24,6 @@
     },
     {
       "type": "panel",
-      "id": "text",
-      "name": "Text",
-      "version": ""
-    },
-    {
-      "type": "panel",
       "id": "stat",
       "name": "Stat",
       "version": ""
@@ -43,7 +37,7 @@
   ],
   "uid": "openhop-multi-radio",
   "title": "Multi-radio",
-  "description": "Attributed radio windows and recent samples, separate from combined repeater logical counters.",
+  "description": "Per-radio traffic, signal, shared channel budgets and LBT diagnostics. Lifetime radio RX/TX/CRC counters and independent physical airtime are not available.",
   "tags": [
     "openhop",
     "prometheus",
@@ -152,29 +146,28 @@
   "panels": [
     {
       "id": 1,
-      "type": "text",
-      "title": "Reading this dashboard",
+      "type": "row",
+      "title": "Status",
+      "description": "Combined repeater status; Job / Instance scope, ignores Radio. Source health and collection age concern primary collection; optional endpoints can fail independently. Failed primary collection retains cached observations. NO DATA means unavailable/missing, distinct from a measured zero.",
+      "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 9
+        "h": 1
       },
-      "options": {
-        "mode": "markdown",
-        "content": "- **Scopes:** Per-radio panels honor Job / Instance / Radio. Combined repeater panels honor Job / Instance only and deliberately ignore Radio. Logical forwarding, packet-row TX and physical-egress quantities are separate, never additive.\n- **Windows / TX:** 24h is the rolling API window at each collection, not the Grafana time range. Recent metrics use a bounded recent parent-record sample, not lifetime counters. Physical-egress outcomes are backend send results (including failures/redundancy), not delivery acknowledgements; packet-row TX omits some redundancy copies.\n- **Freshness / gaps:** Read current source health and collection age above the radio charts. A failed primary collection retains cached observations; graphs are not proof of live radio health. Optional endpoints can fail despite healthy primary collection. NO DATA means unavailable/missing, distinct from a measured zero. Cached noise measurement age is unknown.\n- **Budget / unavailable:** Shared channel budget views must not be summed across radios. Utilization is a percentage of configured allowance, not wall-clock occupancy. Lifetime radio RX/TX/CRC counters and independent physical airtime are not available; combined totals cannot be split into radio totals."
-      }
+      "panels": []
     },
     {
       "id": 21,
       "type": "stat",
-      "title": "Combined repeater - current source health (ignores Radio)",
-      "description": "Current primary API and repeater collector status at query time, not a historical last-good sample. FAILED means cached radio observations may be old; NO DATA means no current source status sample. This is not per-radio hardware health and does not guarantee optional diagnostic endpoints succeeded.",
+      "title": "Primary API",
+      "description": "Job / Instance scope; ignores Radio. Current primary Repeater API status, not a historical last-good sample. FAILED means cached radio observations may be old; NO DATA means no current source status sample. This is not per-radio hardware health and does not guarantee optional diagnostic endpoints succeeded.",
       "gridPos": {
         "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 5
+        "y": 1,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -191,7 +184,77 @@
           "refId": "A",
           "instant": true,
           "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "FAILED",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "OK",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
         },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Collector",
+      "description": "Job / Instance scope; ignores Radio. Current repeater collector status, not a historical last-good sample. FAILED means cached radio observations may be old; NO DATA means no current collector status sample. This is not per-radio hardware health and does not guarantee optional diagnostic endpoints succeeded.",
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
@@ -250,19 +313,23 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 36
+        }
       }
     },
     {
       "id": 22,
       "type": "stat",
-      "title": "Combined repeater - current collection age (ignores Radio)",
-      "description": "Seconds since the repeater collector last succeeded, sampled at query time. The exporter reports zero before first success: always read alongside current source health. This is collection age, not the age of a cached noise measurement or a guarantee of optional endpoint freshness.",
+      "title": "Collection age",
+      "description": "Job / Instance scope; ignores Radio. Seconds since the repeater collector last succeeded, sampled at query time. The exporter reports zero before first success: always read alongside current source health. This is collection age, not the age of a cached noise measurement or a guarantee of optional endpoint freshness.",
       "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 5
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -309,17 +376,22 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 36
+        }
       }
     },
     {
       "id": 2,
       "type": "row",
-      "title": "Per-radio - selected Job / Instance / Radio",
+      "title": "Traffic",
+      "description": "Per-radio panels honor Job / Instance / Radio. 24h is the rolling API window, not the Grafana time range. Logical forwarding, packet-row TX and physical-egress quantities are separate, never additive.",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 5,
         "w": 24,
         "h": 1
       },
@@ -328,11 +400,11 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Per-radio - RX records (24h window)",
+      "title": "RX records (24h)",
       "description": "RX packet-row records, including duplicates; not-forwarded includes locally consumed packets, not only failures. These overlapping categories must not be added.",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 6,
         "w": 12,
         "h": 8
       },
@@ -403,11 +475,11 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Per-radio - packet-row TX (24h window)",
+      "title": "Packet-row TX (24h)",
       "description": "Successful packet-row egresses, not all redundancy copies; different from recorded physical-egress outcomes below.",
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 6,
         "w": 12,
         "h": 8
       },
@@ -460,11 +532,11 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Per-radio - recorded physical-egress outcomes (24h window)",
+      "title": "Physical TX outcomes (24h)",
       "description": "Recorded backend send results including failures and redundancy copies; not delivery acknowledgements. All outcomes already includes successful and failed results: do not add these lines or combine them with logical forwarded counts.",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 14,
         "w": 12,
         "h": 8
       },
@@ -535,11 +607,11 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Per-radio - recent RX / TX parent-record sample",
+      "title": "Recent packet sample",
       "description": "Counts in the bounded recent parent-record sample, not a time window or cumulative counters. A TX parent can be attributed to several radios; these are not physical-send totals. Duplicate RX is a subset of RX.",
       "gridPos": {
         "x": 12,
-        "y": 23,
+        "y": 14,
         "w": 12,
         "h": 8
       },
@@ -608,14 +680,28 @@
       }
     },
     {
+      "id": 24,
+      "type": "row",
+      "title": "Radio",
+      "description": "Signal readings for the selected radios. Recent RSSI/SNR use a bounded parent-record sample. Cached noise measurement age is unknown.",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 7,
       "type": "timeseries",
-      "title": "Per-radio - recent RSSI (dBm)",
+      "title": "Recent RSSI",
       "description": "Minimum, maximum and average received RSSI in the bounded recent parent-record sample. Missing readings remain NO DATA, not zero.",
       "gridPos": {
         "x": 0,
-        "y": 31,
-        "w": 12,
+        "y": 23,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -666,12 +752,12 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Per-radio - recent SNR (dB)",
+      "title": "Recent SNR",
       "description": "Minimum, maximum and average received SNR in the bounded recent parent-record sample. SNR is dB, not RSSI dBm; missing readings remain NO DATA.",
       "gridPos": {
-        "x": 12,
-        "y": 31,
-        "w": 12,
+        "x": 8,
+        "y": 23,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -722,12 +808,12 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Per-radio - cached noise (measurement age unknown)",
+      "title": "Noise floor (cached)",
       "description": "Cached noise floor in dBm. Source measurement age is unknown even when collection succeeds; this is not a live noise measurement. Missing data is not zero.",
       "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 12,
+        "x": 16,
+        "y": 23,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -776,13 +862,27 @@
       }
     },
     {
+      "id": 25,
+      "type": "row",
+      "title": "Channel budget",
+      "description": "Per-radio views of shared channel budget accounting, not independent radio airtime. Identical views may refer to the same ledger and must not be summed.",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 10,
       "type": "timeseries",
-      "title": "Per-radio - shared channel budget utilization",
+      "title": "Shared budget utilization",
       "description": "Percentage of the configured allowance used, not wall-clock occupancy. Radios may expose the same shared channel budget: never sum their views. This is not independent measured physical airtime.",
       "gridPos": {
-        "x": 12,
-        "y": 39,
+        "x": 0,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -835,11 +935,11 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Per-radio - shared channel budget (seconds)",
+      "title": "Shared channel budget",
       "description": "Current and maximum channel duty-budget accounting in seconds, not independent physical airtime. These views may be shared across radios: never sum them, and never add current usage to maximum allowance.",
       "gridPos": {
-        "x": 0,
-        "y": 47,
+        "x": 12,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -899,14 +999,28 @@
       }
     },
     {
+      "id": 26,
+      "type": "row",
+      "title": "LBT",
+      "description": "Recorded send diagnostics for the selected radios in the rolling 24h API window, not live radio health or delivery acknowledgements.",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 12,
       "type": "timeseries",
-      "title": "Per-radio - LBT retry / busy counts (24h window)",
+      "title": "LBT counts (24h)",
       "description": "Recorded attempts, retry packets and busy-channel events in the rolling LBT window. Separate diagnostic counts, not additive packet totals. Backend failures are shown in the physical-egress panel.",
       "gridPos": {
-        "x": 12,
-        "y": 47,
-        "w": 12,
+        "x": 0,
+        "y": 41,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -976,12 +1090,12 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Per-radio - LBT retry / first-attempt rates (24h window)",
+      "title": "LBT rates (24h)",
       "description": "Reported retry and first-attempt success percentages for recorded outcomes. These are window gauges, not cumulative counters; no Prometheus rate or increase is applied.",
       "gridPos": {
-        "x": 0,
-        "y": 55,
-        "w": 12,
+        "x": 8,
+        "y": 41,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -1042,12 +1156,12 @@
     {
       "id": 14,
       "type": "timeseries",
-      "title": "Per-radio - LBT attempts per outcome (24h window)",
+      "title": "LBT attempts (24h)",
       "description": "Reported mean and p95 attempts for recorded physical-egress outcomes. These averages/percentiles must not be summed across radios or targets.",
       "gridPos": {
-        "x": 12,
-        "y": 55,
-        "w": 12,
+        "x": 16,
+        "y": 41,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -1108,13 +1222,13 @@
     {
       "id": 15,
       "type": "stat",
-      "title": "Per-radio - recorded LBT data (24h window)",
+      "title": "LBT records (24h)",
       "description": "Presence of LBT records in the rolling API window, not live radio health. This can remain cached after a primary API failure: check the current source health and collection age at the top. NO LBT RECORDS (0) differs from missing/unavailable NO DATA.",
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 49,
         "w": 24,
-        "h": 5
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -1179,17 +1293,22 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 32
+        }
       }
     },
     {
       "id": 16,
       "type": "row",
-      "title": "Combined repeater - Job / Instance only; ignores Radio",
+      "title": "Repeater",
+      "description": "Combined repeater measurements; Job / Instance only, ignores Radio. Keep logical forwarding, lifetime counters and unattributed observations separate.",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 53,
         "w": 24,
         "h": 1
       },
@@ -1198,11 +1317,11 @@
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Combined repeater - logical forwarding rate",
+      "title": "Logical forwarding rate",
       "description": "Job / Instance scope; ignores Radio. Five-minute rate of the legacy cumulative logical forwarded counter, not physical sends. Never add this to window or physical-egress quantities.",
       "gridPos": {
         "x": 0,
-        "y": 69,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -1255,11 +1374,11 @@
     {
       "id": 18,
       "type": "timeseries",
-      "title": "Combined repeater - lifetime RX / CRC counters",
+      "title": "RX / CRC counters",
       "description": "Job / Instance scope; ignores Radio. Legacy combined repeater lifetime RX and CRC counters, not attributed per-radio counters. The lines are separate counters, not additive totals.",
       "gridPos": {
         "x": 12,
-        "y": 69,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -1321,11 +1440,11 @@
     {
       "id": 19,
       "type": "timeseries",
-      "title": "Combined repeater - unattributed packet rows (24h window)",
+      "title": "Unattributed packet rows (24h)",
       "description": "Job / Instance scope; ignores Radio. Packet-row RX/TX observations without an identified active radio. These are not extra per-radio observations and must not be added to recorded physical-egress counts.",
       "gridPos": {
         "x": 0,
-        "y": 77,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -1387,11 +1506,11 @@
     {
       "id": 20,
       "type": "timeseries",
-      "title": "Combined repeater - unattributed physical-egress outcomes (24h window)",
+      "title": "Unattributed send outcomes (24h)",
       "description": "Job / Instance scope; ignores Radio. Recorded backend send results without an identified active radio, including failed results and redundancy copies; not delivery acknowledgements. Separate from unattributed packet-row TX.",
       "gridPos": {
         "x": 12,
-        "y": 77,
+        "y": 62,
         "w": 12,
         "h": 8
       },
