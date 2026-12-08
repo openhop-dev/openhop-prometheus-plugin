@@ -204,6 +204,65 @@ openhop_repeater_noise_floor_average_dbm
 openhop_repeater_neighbor_link_sample_count{peer_hash="...",path_hash_size="..."}
 ```
 
+### Multi-radio observations
+
+New radio families use the configured **`radio_id`**, not a radio's list position,
+transport address or backend type. IDs are unique within a Repeater; always keep
+Prometheus `job` and `instance` alongside `radio_id` when combining targets.
+All existing metric names, labels and meanings remain unchanged.
+
+| Families (prefix `openhop_repeater_radio_`) | Meaning |
+|---|---|
+| `profile_info{radio_id,radio_type}`, `is_default` | Configured stack identity and default selection; not individual link health. |
+| `configured_frequency_hertz`, `configured_bandwidth_hertz`, `configured_spreading_factor`, `configured_coding_rate`, `configured_preamble_symbols`, `configured_tx_power_dbm` | Configured RF profile, not hardware readback. |
+| `noise_floor_dbm{radio_id}` | Cached noise sample for this radio. The API supplies no measurement age and can retain an older value after a read failure. |
+| `channel_current_airtime_seconds`, `channel_max_airtime_seconds`, `channel_utilization_percent` | The radio's **channel duty-budget view**, potentially shared with other radios. Utilization is percent of the configured allowance, not wall-clock channel occupancy. Never sum these views across radios. |
+| `window_received_packets`, `window_packet_transmissions`, `window_duplicate_packets`, `window_not_forwarded_packets` | RX records (including duplicates), successful egress IDs on packet rows, duplicate RX records, and RX records not forwarded. Not-forwarded includes consumed packets; it is not exclusively an error count. |
+| `window_rssi_dbm`, `window_snr_db` | Average received signal from the packet analysis window; absent when the API reports no signal. |
+| `window_egress_transmissions`, `window_egress_successful_transmissions`, `window_egress_failed_transmissions` | Recorded **physical-egress outcomes** from LBT diagnostics, including redundancy copies and failed sends. Successful backend sends do not establish over-air delivery or acknowledgements. |
+| `window_lbt_attempts`, `window_lbt_retry_packets`, `window_lbt_retry_rate_percent`, `window_lbt_first_attempt_success_rate_percent`, `window_lbt_avg_attempts`, `window_lbt_p95_attempts`, `window_lbt_busy_channel_events`, `window_lbt_has_data` | Per-egress LBT diagnostics, using the backend's attempt convention. |
+| `recent_rx_packets`, `recent_tx_packets`, `recent_duplicate_packets`, `recent_rssi_dbm{stat="min\|max\|avg"}`, `recent_snr_db{stat="min\|max\|avg"}` | Attributed observations within the bounded recent **parent-record sample**, not all physical receptions. Nested duplicates are not flattened. |
+| `last_rx_timestamp_seconds`, `last_rx_rssi_dbm`, `last_rx_snr_db` | Latest explicitly attributed RX record in that sample. A missing signal on the latest record is not replaced with an older signal. |
+
+These observation families are **gauges**, not cumulative counters. `window_*`
+families have `window_hours="24"`, matching the existing optional API requests.
+The backend may cache packet analysis for up to 60 seconds. Changing Grafana's
+time range does not change that rolling API window, and stored history may cover
+less than the full window. Do **not** apply `rate()` or `increase()` to window or
+recent-sample gauges, or accumulate successive overlapping snapshots.
+
+Logical forwarding and radio transmissions are different quantities. One packet
+forwarded through a bridge can occupy more than one egress radio. Packet-row TX
+counts identify successful egresses but do not enumerate every redundancy copy;
+the separate physical-egress families include recorded redundancy and failures.
+Do not add any of these to logical forwarded-packet totals as unique traffic.
+Unattributed window observations are exported as
+`openhop_repeater_radio_window_unattributed_rx_packets`,
+`..._unattributed_tx_packets` and `..._unattributed_egress_transmissions`, with
+`window_hours` but **without** a fabricated radio label.
+
+Radio fields are feature-detected. Older APIs still export the existing metrics;
+missing per-radio measurements remain absent rather than becoming zero. Unknown
+packet radio IDs are never assigned to the default radio. Scalar noise and
+channel-budget readings can be attributed only when the API explicitly identifies
+one radio as its sole default. Local-origin TX records without ingress identity
+do not contribute placeholder RSSI/SNR to a receiving radio. The API can itself
+substitute zero signal values on some receive paths; the exporter cannot recover
+missing measurement validity that the producer did not retain. As with legacy
+metrics, failure of the required stats request retains the last cached snapshot;
+check `openhop_repeater_up`, `openhop_prometheus_collector_up{collector="repeater"}`
+and collector age before interpreting cached values as current. An optional
+endpoint failure omits its radio measurements on the next successful stats cycle.
+Zero recent-sample counts mean no **explicitly attributed** parent records, not
+proof of no physical traffic. Unwrapped single-radio records can have null radio
+IDs; use the unchanged legacy counters for those records.
+
+**Backend gap:** current APIs do not expose complete lifetime per-radio RX/TX
+counts, per-radio cumulative CRC counters, or independent physical-radio airtime
+accumulators. Shared `airtime_radios` totals are not independent counters. Those
+charts require backend instrumentation; this plugin deliberately does not invent
+them or split the node-wide totals.
+
 ## Privacy and cardinality
 
 The exporter intentionally does not expose payload bodies, raw packet bytes, JWT/API tokens, or GPS coordinates.
@@ -212,7 +271,12 @@ By request, neighbor-link metrics include `peer_hash` and `path_hash_size` label
 
 ## Grafana
 
-Five ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). Four of them mirror pages of the Repeater UI, using the metrics listed above.
+Six ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). Four of them mirror pages of the Repeater UI; the dedicated Multi-radio dashboard uses the attributed observations above. Import is an operator action, not part of installing or building the plugin.
+
+**Multi-radio is optional, not the default.** Single-radio installations can keep
+using Overview, Traffic and RF, and the other regular dashboards. The Multi-radio
+dashboard is a separate view for operators who need it; installing this plugin
+does not import dashboards or change Grafana's home/default dashboard.
 
 | Dashboard | File | Content |
 |---|---|---|
@@ -221,6 +285,7 @@ Five ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/
 | RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
 | Neighbors | `openhop-neighbors.json` | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
 | Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
+| Multi-radio | `openhop-multi-radio.json` | Job/instance/radio selectors, independently attributed traffic and signal, physical-egress outcomes and explicitly shared channel budgets |
 
 ### Overview
 
@@ -269,7 +334,8 @@ Importing again with the same file updates the existing dashboard instead of dup
 | Variable | Purpose |
 |---|---|
 | `Instance` | Filters the panels of every dashboard except Exporter health on the Prometheus `instance` label. Defaults to all instances. |
-| `Job` | Exporter health dashboard only. Selects the Prometheus scrape jobs that expose `openhop_prometheus_up`. The Exporter tile uses the `up` metric of these jobs, so it shows the current availability of each target and `NO DATA` when Prometheus has no current sample. Defaults to all matching jobs. |
+| `Job` | Exporter health and Multi-radio dashboards. Discovery is scoped to the appropriate exporter/radio metadata. The Exporter health tile uses current `up` samples for those jobs. Defaults to all discovered matching jobs, not all jobs in the data source. |
+| `Radio` | Multi-radio dashboard only. Discovers configured `radio_id` values within the selected jobs and instances. Radio panels retain target and radio identity; the separately labeled combined logical panels intentionally ignore this selector. |
 | `Path Hash Mode` | Neighbors dashboard only. Single choice: keeps the links whose peers are identified with a 1, 2 or 3 byte path hash (`path_hash_size` label), or all of them. Defaults to `All`. |
 | `Peer` | Neighbors dashboard only. Filters the per-link panels on the `peer_hash` label, within the selected `Path Hash Mode`. Defaults to all peers. |
 | `Rate window` | Window used by `rate()` for the per-hour packet rates, the Rx/Tx airtime and the exporter error rates. Defaults to `5m`. |
@@ -282,7 +348,7 @@ If a rate panel is empty, increase `Rate window` to at least four times your scr
 - The RX, Forward, Dropped and CRC tiles of the Overview use `increase()` on the `*_total` counters, so they follow the selected time range.
 - The Repeater stores its own statistics in a volatile database when `storage.volatile_dir` points to a tmpfs. Prometheus keeps the history on the Grafana side, so these dashboards remain available across Repeater restarts.
 - The Links table of the Neighbors dashboard shows one row per repeater (`instance`) and peer, so two repeaters hearing the same peer are never merged. The per-link graphs prefix their legend with the instance for the same reason.
-- The metrics are exported without a `radio` label, so the dashboards describe a single radio.
+- The five original dashboards retain the legacy node-wide/default-radio metric views; they do not separate physical radios. Use Multi-radio for `radio_id`-attributed observations. Its rolling windows and recent samples are gauges, not lifetime traffic counters. Missing backend measurements remain `NO DATA`, not an invented zero.
 
 ## Development
 
@@ -348,7 +414,7 @@ python -m build --wheel
 Output example:
 
 ```text
-dist/openhop_prometheus_plugin-1.1.0-py3-none-any.whl
+dist/openhop_prometheus_plugin-1.1.1-py3-none-any.whl
 ```
 
 The openHop plugin manager installs the wheel release asset. See

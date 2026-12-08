@@ -9,6 +9,7 @@ import requests
 from ..config import PluginConfig
 from ..model import MetricSample
 from .base import BaseCollector
+from .radio import RadioMetrics
 
 
 def _num(value: Any) -> float | None:
@@ -107,7 +108,7 @@ class RepeaterCollector(BaseCollector):
     def collect(self) -> list[MetricSample]:
         headers = {
             "Accept": "application/json",
-            "User-Agent": "openhop-prometheus/1.1.0",
+            "User-Agent": "openhop-prometheus/1.1.1",
         }
         _apply_repeater_auth_headers(headers, self.config.repeater_api_token)
 
@@ -133,11 +134,14 @@ class RepeaterCollector(BaseCollector):
         self._collect_info(payload, metrics)
         self._collect_repeater_counters(payload, metrics)
         self._collect_radio(payload, metrics)
+        radio_metrics = RadioMetrics(payload)
+        radio_metrics.collect_stats(payload, metrics)
+        radio_metrics.collect_recent(payload, metrics)
         self._collect_recent_packets(payload, metrics)
         self._collect_neighbors(payload, metrics)
         self._collect_gps(payload, metrics)
         self._collect_sensors(payload, metrics)
-        self._collect_extended_mesh_metrics(headers, metrics)
+        self._collect_extended_mesh_metrics(headers, metrics, radio_metrics)
         return metrics
 
     def _repeater_base_url(self) -> str:
@@ -220,6 +224,7 @@ class RepeaterCollector(BaseCollector):
         self,
         headers: dict[str, str],
         metrics: list[MetricSample],
+        radio_metrics: RadioMetrics,
     ) -> None:
         endpoints = [
             (
@@ -288,6 +293,10 @@ class RepeaterCollector(BaseCollector):
             )
             if ok and payload is not None:
                 collector(payload, metrics)
+                if endpoint_name == "packet_stats":
+                    radio_metrics.collect_packet_stats(payload, metrics)
+                elif endpoint_name == "lbt_diagnostics":
+                    radio_metrics.collect_lbt(payload, metrics)
 
     def _collect_packet_stats_endpoint(
         self,

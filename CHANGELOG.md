@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.1] - 2026-12-08
+
+### Added
+- Ready-to-import Grafana dashboards for Overview, Traffic and RF, RF Health Correlation, Neighbors, and Exporter health.
+- A separate, optional Multi-radio dashboard with Job, Instance, and Radio selectors. The normal single-radio experience and Grafana home/default dashboard remain unchanged.
+- Additive telemetry keyed by stable `radio_id`: configured RF profiles, cached noise, rolling-window traffic and signal, recent packet observations, and recorded physical-send/LBT outcomes.
+- Explicit distinctions between logical forwarding, packet-row transmissions, physical-send outcomes, and shared channel-duty budgets. Window/sample measurements are gauges, not reconstructed lifetime counters; existing repeater-wide metric names and meanings are preserved.
+
+### Fixed
+- Copy buttons work on plain-HTTP LAN pages without requiring HTTPS. A browser-compatible fallback also handles blocked Clipboard API writes, while preserving manual-copy guidance when the browser refuses both methods.
+
 ## [1.1.0] - 2026-11-24
 
 ### Added

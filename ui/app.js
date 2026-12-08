@@ -642,11 +642,53 @@
     loadRuntime();
   }
 
+  function copyTextFallback(text) {
+    // Keep user-initiated copying available on ordinary LAN HTTP pages.
+    if (typeof document.execCommand !== "function") return false;
+    const previousFocus = document.activeElement;
+    const selection = window.getSelection();
+    const ranges = selection
+      ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index).cloneRange())
+      : [];
+    const input = document.createElement("textarea");
+    input.value = text;
+    input.readOnly = true;
+    input.tabIndex = -1;
+    input.setAttribute("aria-hidden", "true");
+    Object.assign(input.style, { position: "fixed", top: "0", left: "-9999px", fontSize: "16px" });
+    document.body.appendChild(input);
+    try {
+      input.focus({ preventScroll: true });
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      return document.execCommand("copy");
+    } finally {
+      input.remove();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+      if (selection) {
+        selection.removeAllRanges();
+        ranges.forEach(range => selection.addRange(range));
+      }
+    }
+  }
+
   async function copyTarget(id) {
     const el = $(id);
     if (!el) return;
     try {
-      await navigator.clipboard.writeText(el.textContent || "");
+      const text = el.textContent || "";
+      let copied = false;
+      if (typeof navigator.clipboard?.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_) {
+          // Embedded pages may deny the modern API despite a user click.
+        }
+      }
+      if (!copied && !copyTextFallback(text)) throw new Error("Clipboard copying is unavailable");
       setNotice("Copied to clipboard.", "ok");
       setTimeout(() => { if (notices.action?.message === "Copied to clipboard.") setNotice(""); }, 1200);
     } catch (_) {

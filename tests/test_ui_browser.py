@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
-from openhop_prometheus_plugin.model import CollectorResult, MetricSample
-from openhop_prometheus_plugin.config import load_config
-from openhop_prometheus_plugin.state import MetricsState
-
 import pytest
+
+from openhop_prometheus_plugin.config import load_config
+from openhop_prometheus_plugin.model import CollectorResult, MetricSample
+from openhop_prometheus_plugin.state import MetricsState
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 23, 12, 0, 0, 123456, tzinfo=timezone.utc)
@@ -142,7 +142,8 @@ def plugin_browser():
     sync_playwright = pytest.importorskip('playwright.sync_api').sync_playwright
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        harness = PluginBrowser(browser.new_page())
+        context = browser.new_context()
+        harness = PluginBrowser(context.new_page())
         try:
             yield harness
             assert not harness.errors
@@ -153,6 +154,138 @@ def plugin_browser():
                 harness.release()
             harness.page.unroute_all(behavior='ignoreErrors')
             browser.close()
+
+
+@pytest.fixture
+def clipboard_probe(plugin_browser):
+    """Read only our synthetic clipboard values from a secure browser origin."""
+    context = plugin_browser.page.context
+    origin = 'https://clipboard-probe.test'
+    context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=origin)
+    probe = context.new_page()
+    probe.route('**/*', lambda route: route.fulfill(
+        body='<!doctype html><title>Clipboard regression probe</title>',
+        content_type='text/html',
+    ))
+    probe.goto(origin)
+    assert probe.evaluate('window.isSecureContext') is True
+    probe.bring_to_front()
+    probe.evaluate("navigator.clipboard.writeText('clipboard-regression-seed')")
+    try:
+        yield probe
+    finally:
+        probe.close()
+
+
+@pytest.mark.parametrize('tab,target', [
+    ('overview', 'overview-endpoint'),
+    ('prometheus', 'prom-metrics-url'),
+    ('prometheus', 'prom-health-url'),
+    ('prometheus', 'prom-config'),
+])
+def test_copy_buttons_work_on_plain_http(plugin_browser, clipboard_probe, tab, target):
+    ui = plugin_browser
+    ui.open()
+    page = ui.page
+    expect_text(page, '#overview-health', 'healthy')
+    assert page.evaluate('window.isSecureContext') is False
+    assert page.evaluate('typeof navigator.clipboard') == 'undefined'
+    if tab != 'overview':
+        page.locator(f'[data-tab="{tab}"]').click()
+    value = page.locator(f'#{target}').inner_text()
+    assert value
+    if target == 'prom-config':
+        assert '\n' in value
+    else:
+        assert value.startswith('http://')
+    before_textareas = page.locator('textarea').count()
+    button = page.locator(f'[data-copy-target="{target}"]')
+    page.bring_to_front()
+    button.click()
+    expect_text(page, '#notice', 'Copied to clipboard.')
+    pytest.importorskip('playwright.sync_api').expect(button).to_be_focused()
+    assert page.locator('textarea').count() == before_textareas
+    evidence = os.environ.get('CLIPBOARD_EVIDENCE_DIR')
+    if evidence and target == 'overview-endpoint':
+        path = Path(evidence)
+        path.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(path / 'http-copy-success.png'), full_page=True)
+    clipboard_probe.bring_to_front()
+    assert clipboard_probe.evaluate('navigator.clipboard.readText()') == value
+    assert not ui.posts
+
+
+def test_copy_keeps_native_clipboard_on_secure_pages(plugin_browser, clipboard_probe):
+    ui = plugin_browser
+    page = ui.page
+    page.context.grant_permissions(['clipboard-write'], origin='https://plugin.test')
+    page.goto('https://plugin.test/plugins/openhop.prometheus/index.html')
+    expect_text(page, '#overview-health', 'healthy')
+    assert page.evaluate('window.isSecureContext') is True
+    assert page.evaluate('typeof navigator.clipboard.writeText') == 'function'
+    page.evaluate("""() => {
+        window.legacyCopyEvents = 0;
+        document.addEventListener('copy', () => { window.legacyCopyEvents += 1; });
+    }""")
+    value = page.locator('#overview-endpoint').inner_text()
+    page.bring_to_front()
+    page.locator('[data-copy-target="overview-endpoint"]').click()
+    expect_text(page, '#notice', 'Copied to clipboard.')
+    assert page.evaluate('window.legacyCopyEvents') == 0
+    clipboard_probe.bring_to_front()
+    assert clipboard_probe.evaluate('navigator.clipboard.readText()') == value
+    assert not ui.posts
+
+
+def test_copy_falls_back_when_modern_api_rejects(plugin_browser, clipboard_probe):
+    ui = plugin_browser
+    page = ui.page
+    page.add_init_script("""(() => {
+        window.modernCopyCalls = 0;
+        Object.defineProperty(navigator, 'clipboard', { value: {
+            writeText: async () => {
+                window.modernCopyCalls += 1;
+                throw new DOMException('Clipboard write blocked', 'NotAllowedError');
+            }
+        }});
+    })()""")
+    page.goto('https://plugin.test/plugins/openhop.prometheus/index.html')
+    expect_text(page, '#overview-health', 'healthy')
+    assert page.evaluate('window.isSecureContext') is True
+    value = page.locator('#overview-endpoint').inner_text()
+    page.bring_to_front()
+    page.locator('[data-copy-target="overview-endpoint"]').click()
+    expect_text(page, '#notice', 'Copied to clipboard.')
+    assert page.evaluate('window.modernCopyCalls') == 1
+    assert page.locator('textarea').count() == 0
+    clipboard_probe.bring_to_front()
+    assert clipboard_probe.evaluate('navigator.clipboard.readText()') == value
+    assert not ui.posts
+
+
+@pytest.mark.parametrize('failure', ['unavailable', 'refused', 'exception'])
+def test_copy_reports_manual_fallback_without_false_success(plugin_browser, clipboard_probe, failure):
+    ui = plugin_browser
+    ui.open()
+    page = ui.page
+    expect_text(page, '#overview-health', 'healthy')
+    page.evaluate("""failure => {
+        if (failure === 'unavailable') document.execCommand = undefined;
+        else document.execCommand = () => {
+            if (failure === 'exception') throw new DOMException('Blocked', 'NotAllowedError');
+            return false;
+        };
+    }""", failure)
+    button = page.locator('[data-copy-target="overview-endpoint"]')
+    page.bring_to_front()
+    button.click()
+    expect_text(page, '#notice', 'Clipboard access was unavailable; select and copy the value manually.')
+    expect_text(page, '#overview-health', 'healthy')
+    pytest.importorskip('playwright.sync_api').expect(button).to_be_focused()
+    assert page.locator('textarea').count() == 0
+    clipboard_probe.bring_to_front()
+    assert clipboard_probe.evaluate('navigator.clipboard.readText()') == 'clipboard-regression-seed'
+    assert not ui.posts
 
 
 def test_runtime_uses_authenticated_volatile_api_and_ignores_legacy_config(plugin_browser):
