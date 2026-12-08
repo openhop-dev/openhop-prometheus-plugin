@@ -1,0 +1,1445 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "Prometheus data source scraping the openHop plugin",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "grafana",
+      "id": "grafana",
+      "name": "Grafana",
+      "version": "10.0.0"
+    },
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "text",
+      "name": "Text",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Time series",
+      "version": ""
+    }
+  ],
+  "uid": "openhop-multi-radio",
+  "title": "Multi-radio",
+  "description": "Attributed radio windows and recent samples, separate from combined repeater logical counters.",
+  "tags": [
+    "openhop",
+    "prometheus",
+    "multi-radio"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "description": "Only scrape jobs exposing radio profiles. All expands the discovered options, not every Prometheus job.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(openhop_repeater_radio_profile_info, job)",
+        "query": {
+          "query": "label_values(openhop_repeater_radio_profile_info, job)",
+          "refId": "job"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "description": "Profiled repeater targets within the selected jobs.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(openhop_repeater_radio_profile_info{job=~\"$job\"}, instance)",
+        "query": {
+          "query": "label_values(openhop_repeater_radio_profile_info{job=~\"$job\"}, instance)",
+          "refId": "instance"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "radio",
+        "label": "Radio",
+        "type": "query",
+        "description": "Configured radio IDs within the selected jobs and instances. Does not filter the separate combined repeater section.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(openhop_repeater_radio_profile_info{job=~\"$job\",instance=~\"$instance\"}, radio_id)",
+        "query": {
+          "query": "label_values(openhop_repeater_radio_profile_info{job=~\"$job\",instance=~\"$instance\"}, radio_id)",
+          "refId": "radio"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Reading this dashboard",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "- **Scopes:** Per-radio panels honor Job / Instance / Radio. Combined repeater panels honor Job / Instance only and deliberately ignore Radio. Logical forwarding, packet-row TX and physical-egress quantities are separate, never additive.\n- **Windows / TX:** 24h is the rolling API window at each collection, not the Grafana time range. Recent metrics use a bounded recent parent-record sample, not lifetime counters. Physical-egress outcomes are backend send results (including failures/redundancy), not delivery acknowledgements; packet-row TX omits some redundancy copies.\n- **Freshness / gaps:** Read current source health and collection age above the radio charts. A failed primary collection retains cached observations; graphs are not proof of live radio health. Optional endpoints can fail despite healthy primary collection. NO DATA means unavailable/missing, distinct from a measured zero. Cached noise measurement age is unknown.\n- **Budget / unavailable:** Shared channel budget views must not be summed across radios. Utilization is a percentage of configured allowance, not wall-clock occupancy. Lifetime radio RX/TX/CRC counters and independent physical airtime are not available; combined totals cannot be split into radio totals."
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Combined repeater - current source health (ignores Radio)",
+      "description": "Current primary API and repeater collector status at query time, not a historical last-good sample. FAILED means cached radio observations may be old; NO DATA means no current source status sample. This is not per-radio hardware health and does not guarantee optional diagnostic endpoints succeeded.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_up{job=~\"$job\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} / {{instance}} - primary API",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_prometheus_collector_up{job=~\"$job\",instance=~\"$instance\",collector=\"repeater\"}",
+          "legendFormat": "{{job}} / {{instance}} - repeater collector",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "FAILED",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "OK",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Combined repeater - current collection age (ignores Radio)",
+      "description": "Seconds since the repeater collector last succeeded, sampled at query time. The exporter reports zero before first success: always read alongside current source health. This is collection age, not the age of a cached noise measurement or a guarantee of optional endpoint freshness.",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_prometheus_collector_stale_seconds{job=~\"$job\",instance=~\"$instance\",collector=\"repeater\"}",
+          "legendFormat": "{{job}} / {{instance}} - collection age",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "NO DATA",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "type": "row",
+      "title": "Per-radio - selected Job / Instance / Radio",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Per-radio - RX records (24h window)",
+      "description": "RX packet-row records, including duplicates; not-forwarded includes locally consumed packets, not only failures. These overlapping categories must not be added.",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_received_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - RX records",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_duplicate_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - duplicate RX records",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_not_forwarded_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - not forwarded / consumed",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Per-radio - packet-row TX (24h window)",
+      "description": "Successful packet-row egresses, not all redundancy copies; different from recorded physical-egress outcomes below.",
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_packet_transmissions{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - successful packet-row TX",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Per-radio - recorded physical-egress outcomes (24h window)",
+      "description": "Recorded backend send results including failures and redundancy copies; not delivery acknowledgements. All outcomes already includes successful and failed results: do not add these lines or combine them with logical forwarded counts.",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_egress_transmissions{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - all recorded outcomes",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_egress_successful_transmissions{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - successful send results",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_egress_failed_transmissions{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - failed send results",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Per-radio - recent RX / TX parent-record sample",
+      "description": "Counts in the bounded recent parent-record sample, not a time window or cumulative counters. A TX parent can be attributed to several radios; these are not physical-send totals. Duplicate RX is a subset of RX.",
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_recent_rx_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - sample RX parents",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_recent_tx_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - sample TX parents",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_recent_duplicate_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - sample duplicate RX parents",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Per-radio - recent RSSI (dBm)",
+      "description": "Minimum, maximum and average received RSSI in the bounded recent parent-record sample. Missing readings remain NO DATA, not zero.",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_recent_rssi_dbm{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",stat=~\"min|max|avg\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - sample RSSI {{stat}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dBm",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Per-radio - recent SNR (dB)",
+      "description": "Minimum, maximum and average received SNR in the bounded recent parent-record sample. SNR is dB, not RSSI dBm; missing readings remain NO DATA.",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_recent_snr_db{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",stat=~\"min|max|avg\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - sample SNR {{stat}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dB",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Per-radio - cached noise (measurement age unknown)",
+      "description": "Cached noise floor in dBm. Source measurement age is unknown even when collection succeeds; this is not a live noise measurement. Missing data is not zero.",
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_noise_floor_dbm{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - cached noise",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dBm",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Per-radio - shared channel budget utilization",
+      "description": "Percentage of the configured allowance used, not wall-clock occupancy. Radios may expose the same shared channel budget: never sum their views. This is not independent measured physical airtime.",
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_channel_utilization_percent{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - allowance used (%)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Per-radio - shared channel budget (seconds)",
+      "description": "Current and maximum channel duty-budget accounting in seconds, not independent physical airtime. These views may be shared across radios: never sum them, and never add current usage to maximum allowance.",
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_channel_current_airtime_seconds{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - current budget usage",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_channel_max_airtime_seconds{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - maximum allowance",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Per-radio - LBT retry / busy counts (24h window)",
+      "description": "Recorded attempts, retry packets and busy-channel events in the rolling LBT window. Separate diagnostic counts, not additive packet totals. Backend failures are shown in the physical-egress panel.",
+      "gridPos": {
+        "x": 12,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_attempts{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - LBT attempts",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_retry_packets{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - retry packets",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_busy_channel_events{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - busy-channel events",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Per-radio - LBT retry / first-attempt rates (24h window)",
+      "description": "Reported retry and first-attempt success percentages for recorded outcomes. These are window gauges, not cumulative counters; no Prometheus rate or increase is applied.",
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_retry_rate_percent{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - retry (%)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_first_attempt_success_rate_percent{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - first-attempt success (%)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Per-radio - LBT attempts per outcome (24h window)",
+      "description": "Reported mean and p95 attempts for recorded physical-egress outcomes. These averages/percentiles must not be summed across radios or targets.",
+      "gridPos": {
+        "x": 12,
+        "y": 55,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_avg_attempts{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - mean attempts",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_p95_attempts{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - p95 attempts",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Per-radio - recorded LBT data (24h window)",
+      "description": "Presence of LBT records in the rolling API window, not live radio health. This can remain cached after a primary API failure: check the current source health and collection age at the top. NO LBT RECORDS (0) differs from missing/unavailable NO DATA.",
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_lbt_has_data{job=~\"$job\",instance=~\"$instance\",radio_id=~\"$radio\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} / {{radio_id}} - LBT data",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NO LBT RECORDS",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "RECORDED",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "Combined repeater - Job / Instance only; ignores Radio",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Combined repeater - logical forwarding rate",
+      "description": "Job / Instance scope; ignores Radio. Five-minute rate of the legacy cumulative logical forwarded counter, not physical sends. Never add this to window or physical-egress quantities.",
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "rate(openhop_repeater_forwarded_packets_total{job=~\"$job\",instance=~\"$instance\"}[5m])",
+          "legendFormat": "{{job}} / {{instance}} - logical forwards / second",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Combined repeater - lifetime RX / CRC counters",
+      "description": "Job / Instance scope; ignores Radio. Legacy combined repeater lifetime RX and CRC counters, not attributed per-radio counters. The lines are separate counters, not additive totals.",
+      "gridPos": {
+        "x": 12,
+        "y": 69,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_rx_packets_total{job=~\"$job\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} / {{instance}} - combined lifetime RX",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_crc_errors_total{job=~\"$job\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} / {{instance}} - combined lifetime CRC errors",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Combined repeater - unattributed packet rows (24h window)",
+      "description": "Job / Instance scope; ignores Radio. Packet-row RX/TX observations without an identified active radio. These are not extra per-radio observations and must not be added to recorded physical-egress counts.",
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_unattributed_rx_packets{job=~\"$job\",instance=~\"$instance\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} - unattributed RX records",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_unattributed_tx_packets{job=~\"$job\",instance=~\"$instance\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} - unattributed packet-row TX",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Combined repeater - unattributed physical-egress outcomes (24h window)",
+      "description": "Job / Instance scope; ignores Radio. Recorded backend send results without an identified active radio, including failed results and redundancy copies; not delivery acknowledgements. Separate from unattributed packet-row TX.",
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "openhop_repeater_radio_window_unattributed_egress_transmissions{job=~\"$job\",instance=~\"$instance\",window_hours=\"24\"}",
+          "legendFormat": "{{job}} / {{instance}} - unattributed recorded outcomes",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "NO DATA",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
