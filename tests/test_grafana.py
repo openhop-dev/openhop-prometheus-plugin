@@ -21,11 +21,20 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 DASHBOARDS = ROOT / "grafana" / "dashboards"
 DASHBOARD = DASHBOARDS / "openhop-multi-radio.json"
+REQUIRED_DASHBOARD_UIDS = {
+    "openhop-exporter-health",
+    "openhop-multi-radio",
+    "openhop-neighbors",
+    "openhop-overview",
+    "openhop-rf-health",
+    "openhop-system-pi",
+    "openhop-traffic-rf",
+}
 DATASOURCE = {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}
 
 
 def load_dashboard():
-    assert DASHBOARD.is_file(), "Missing dedicated sixth multi-radio dashboard"
+    assert DASHBOARD.is_file(), "Missing dedicated multi-radio dashboard"
     return json.loads(DASHBOARD.read_text())
 
 
@@ -45,12 +54,15 @@ def panel_section(panel):
     raise AssertionError(f"Panel {panel['id']} is not in the dashboard")
 
 
+def test_dashboard_exports_have_required_and_unique_uids():
+    uids = [json.loads(path.read_text())["uid"] for path in DASHBOARDS.glob("*.json")]
+    assert all(isinstance(uid, str) and uid.strip() for uid in uids)
+    assert len(set(uids)) == len(uids), "Dashboard UIDs must be unique"
+    assert REQUIRED_DASHBOARD_UIDS <= set(uids)
+
+
 def test_multi_radio_is_a_separate_importable_dashboard():
     dashboard = load_dashboard()
-    exports = [json.loads(path.read_text()) for path in sorted(DASHBOARDS.glob("*.json"))]
-    assert len(exports) == 6, "Keep the five legacy dashboards and add a sixth export"
-    uids = [export["uid"] for export in exports]
-    assert len(set(uids)) == len(uids)
     assert dashboard["uid"] == "openhop-multi-radio"
     assert dashboard["schemaVersion"] >= 39
     assert dashboard["title"] == "Multi-radio"
@@ -397,8 +409,9 @@ def save_json(path, data):
 
 
 def test_complete_query_inventory_and_nonoverlapping_new_panels(evidence_dir):
+    paths = sorted(DASHBOARDS.glob("*.json"))
     inventory = []
-    for path in sorted(DASHBOARDS.glob("*.json")):
+    for path in paths:
         dashboard = json.loads(path.read_text())
         panels = list(walk_panels(dashboard["panels"]))
         queries = [
@@ -426,9 +439,11 @@ def test_complete_query_inventory_and_nonoverlapping_new_panels(evidence_dir):
                 "queries": queries,
             }
         )
-    save_json(evidence_dir / "dashboard-query-inventory.json", inventory)
-    assert len(inventory) == 6
-    current = next(item for item in inventory if item["file"] == DASHBOARD.name)
+    inventory_path = evidence_dir / "dashboard-query-inventory.json"
+    save_json(inventory_path, inventory)
+    saved = json.loads(inventory_path.read_text())
+    assert Counter(item["file"] for item in saved) == Counter(path.name for path in paths)
+    current = next(item for item in saved if item["file"] == DASHBOARD.name)
     assert current["query_count"] == len(metric_targets())
     assert set(metric_targets()) <= {record["metric"] for record in engine_records()}
     panels = list(walk_panels(load_dashboard()["panels"]))
