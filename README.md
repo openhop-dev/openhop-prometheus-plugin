@@ -271,7 +271,7 @@ By request, neighbor-link metrics include `peer_hash` and `path_hash_size` label
 
 ## Grafana
 
-Six ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). Four of them mirror pages of the Repeater UI; the dedicated Multi-radio dashboard uses the attributed observations above. Import is an operator action, not part of installing or building the plugin.
+Seven ready-to-import dashboards are provided in [`grafana/dashboards/`](grafana/dashboards/). Four of them mirror pages of the Repeater UI; the dedicated Multi-radio dashboard uses the attributed observations above. Import is an operator action, not part of installing or building the plugin.
 
 **Multi-radio is optional, not the default.** Single-radio installations can keep
 using Overview, Traffic and RF, and the other regular dashboards. The Multi-radio
@@ -280,12 +280,13 @@ does not import dashboards or change Grafana's home/default dashboard.
 
 | Dashboard | File | Content |
 |---|---|---|
-| Overview | `openhop-overview.json` | Uptime, neighbours, RX, forward, dropped and CRC counters, hash cache, packet rates, airtime utilization, noise floor |
-| Traffic and RF | `openhop-traffic-rf.json` | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
-| RF Health Correlation | `openhop-rf-health.json` | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
-| Neighbors | `openhop-neighbors.json` | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
-| Exporter health | `openhop-exporter-health.json` | Exporter availability, scrape and collection errors, collection duration |
-| Multi-radio | `openhop-multi-radio.json` | Job/instance/radio selectors, independently attributed traffic and signal, physical-egress outcomes and explicitly shared channel budgets |
+| Overview | [openhop-overview.json](`grafana/dashboards/openhop-overview.json`) | Uptime, neighbours, RX, forward, dropped and CRC counters, hash cache, packet rates, airtime utilization, noise floor |
+| Traffic and RF | [openhop-traffic-rf.json](`grafana/dashboards/openhop-traffic-rf.json`) | RSSI, SNR and noise floor, route, packet type and drop reason breakdowns, errors, duplicates |
+| RF Health Correlation | [openhop-rf-health.json](`grafana/dashboards/openhop-rf-health.json`) | Noise floor against CRC errors and traffic, signal vs noise, CRC error ratio, drop reasons over time, LBT (listen before talk) diagnostics, data quality |
+| Neighbors | [openhop-neighbors.json](`grafana/dashboards/openhop-neighbors.json`) | Neighbour population (all, repeaters, zero-hop), active links, per-link table, EWMA RSSI, SNR and score, link age, samples and duplicate ratio |
+| Exporter health | [openhop-exporter-health.json](`grafana/dashboards/openhop-exporter-health.json`) | Exporter availability, scrape and collection errors, collection duration |
+| Multi-radio | [openhop-multi-radio.json](`grafana/dashboards/openhop-multi-radio.json`)| Job/instance/radio selectors, independently attributed traffic and signal, physical-egress outcomes and explicitly shared channel budgets |
+| System | [openhop-system.json](`grafana/dashboards/openhop-system.json`) | CPU, memory, disk, network usages, temperature and frequency |
 
 ### Overview
 
@@ -306,6 +307,10 @@ does not import dashboards or change Grafana's home/default dashboard.
 ### Exporter health
 
 ![openHop Exporter health dashboard](grafana/screenshots/health.jpg)
+
+### System info
+
+![openHop System dashboard](grafana/screenshots/system.jpg)
 
 ### Prerequisites
 
